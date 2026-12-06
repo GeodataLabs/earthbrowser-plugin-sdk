@@ -1,0 +1,184 @@
+//
+// EarthBrowser
+//
+// Created by Matt Giger on 12/6/2026
+// Copyright (c) 2026 Geodata Labs
+//
+
+// The plugin interface, stage 2 surface (WASM_PLUGINS_PLAN.md). One
+// interface per permission: a plugin's world is generated from its
+// plugin.json and imports only what the manifest was granted
+// (rust/earthbrowser-plugin-build). Plugins ship as plain modules that
+// follow the canonical ABI, with memory imported from the host.
+
+package earthbrowser:plugin@0.1.0;
+
+interface types {
+  enum error-code {
+    /// The manifest does not grant this
+    denied,
+    /// A spec, query or buffer the host could not accept
+    invalid,
+    not-found,
+    /// The call's CPU budget or the plugin's share is spent
+    over-budget,
+    /// A byte, row or count cap was reached
+    over-quota,
+    /// This tab does not own the database; writes are refused
+    read-only,
+    busy,
+    internal,
+  }
+
+  /// Names an async answer, which arrives at data-events.on-data
+  type request = u32;
+
+  /// A text column in Arrow's layout: the rows' UTF-8 bytes end to end,
+  /// and rows + 1 offsets into them
+  record text-column {
+    bytes: list<u8>,
+    offsets: list<u32>,
+  }
+
+  /// One column's values, a row each
+  variant column-data {
+    %f32(list<f32>),
+    %f64(list<f64>),
+    %s32(list<s32>),
+    %u32(list<u32>),
+    %s64(list<s64>),
+    text(text-column),
+  }
+
+  record column {
+    name: string,
+    data: column-data,
+    /// Arrow's validity bitmap, a bit per row, set where the row has a
+    /// value; none when every row has one
+    validity: option<list<u8>>,
+  }
+
+  /// Rows as the host hands them over and takes them back. Columns need
+  /// no library in the plugin: the host does the Arrow work. A plugin that
+  /// brings its own Arrow library can ask for the IPC stream instead.
+  variant rows {
+    columns(list<column>),
+    arrow(list<u8>),
+  }
+
+  enum row-format { columns, arrow }
+}
+
+/// Always granted
+interface host {
+  use types.{error-code};
+
+  enum log-level { debug, info, warn, error }
+
+  /// Rate limited; shown in the plugin console
+  log: func(level: log-level, message: string);
+
+  /// Whole milliseconds left in this call's CPU budget
+  budget-remaining: func() -> u32;
+
+  /// Ask for resume-events.on-resume(token) in a later turn
+  defer: func(token: u32) -> result<_, error-code>;
+}
+
+/// permissions.datasets
+interface datasets {
+  use types.{error-code, request, row-format};
+
+  resource dataset {
+    /// Only ids listed in the manifest open
+    open: static func(id: string) -> result<dataset, error-code>;
+
+    /// A JSON query: bbox, time, columns, limit. The answer comes as `format`
+    query: func(query: string, format: row-format) -> result<request, error-code>;
+  }
+}
+
+/// permissions.layers
+interface layers {
+  use types.{error-code, rows};
+
+  /// Dropping the handle removes the layer
+  resource layer {
+    /// A JSON spec: kind, name, altitudeMode, pickable
+    create: static func(spec: string) -> result<layer, error-code>;
+
+    /// Replace the contents. A refused table leaves the last one drawn
+    update: func(rows: rows) -> result<_, error-code>;
+  }
+}
+
+/// permissions.ui
+interface ui {
+  use types.{error-code};
+
+  /// Update a slot the manifest declared, such as "legend" or "summary"
+  update: func(slot: string, spec: string) -> result<_, error-code>;
+}
+
+/// permissions.view = "read"
+interface view {
+  /// Camera position, bounds and the scene time, as JSON
+  get: func() -> string;
+}
+
+/// permissions.storage
+interface storage {
+  use types.{error-code};
+
+  get: func(key: string) -> option<list<u8>>;
+  set: func(key: string, value: list<u8>) -> result<_, error-code>;
+}
+
+/// permissions.database
+interface database {
+  use types.{error-code, request, row-format, rows};
+
+  /// Read-only, over the plugin's own tables; params is a JSON array
+  query: func(sql: string, params: string, format: row-format) -> result<request, error-code>;
+
+  /// Answered with one row: `changes`
+  exec: func(sql: string, params: string) -> result<request, error-code>;
+
+  /// Bulk-load rows into one of the plugin's own tables; answered like exec
+  ingest: func(table: string, rows: rows) -> result<request, error-code>;
+}
+
+/// Exported by every plugin
+interface lifecycle {
+  /// Once after instantiation: the grant, locale and settings as JSON
+  init: func(config: string) -> result<_, string>;
+  shutdown: func();
+
+  /// The host re-granted the budgets
+  on-budget-change: func(grant: string);
+}
+
+/// Exported with permissions.datasets or permissions.database
+interface data-events {
+  use types.{error-code, request, rows};
+
+  /// A query finished: its rows, or why there are none
+  on-data: func(request: request, answer: result<rows, error-code>);
+}
+
+/// Exported with permissions.ui
+interface ui-events {
+  /// A declared control changed: {"id":"minSlip","value":5}
+  on-ui-event: func(event: string);
+}
+
+/// Exported with permissions.view
+interface view-events {
+  /// Camera or time changed, throttled by the host
+  on-view-change: func(view: string);
+}
+
+/// Exported by a plugin that calls host.defer
+interface resume-events {
+  on-resume: func(token: u32);
+}

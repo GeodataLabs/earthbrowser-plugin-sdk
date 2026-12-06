@@ -1,0 +1,9 @@
+[package]
+name = "earthbrowser-plugin-build"
+description = "Generates an EarthBrowser plugin's bindings from its plugin.json"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = "1"

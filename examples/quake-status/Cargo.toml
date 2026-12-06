@@ -1,0 +1,17 @@
+[package]
+name = "quake-status"
+description = "Reference plugin: earthquake rows in, a status computed from thresholds, a styled layer out"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+earthbrowser-plugin = { path = "../../rust/earthbrowser-plugin" }
+serde_json = "1"
+
+[build-dependencies]
+earthbrowser-plugin-build = { path = "../../rust/earthbrowser-plugin-build" }

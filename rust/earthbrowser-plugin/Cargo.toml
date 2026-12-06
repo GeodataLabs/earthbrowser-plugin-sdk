@@ -1,0 +1,9 @@
+[package]
+name = "earthbrowser-plugin"
+description = "Bindings for EarthBrowser plugins"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+wit-bindgen = { version = "0.64", default-features = false, features = ["macros", "realloc", "std"] }

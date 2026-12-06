@@ -1,0 +1,47 @@
+{
+  "id": "io.github.geodatalabs.quake-status",
+  "name": "Quake Status",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "author": { "name": "Geodata Labs", "url": "https://earthbrowser.com" },
+  "permissions": {
+    "datasets": ["earthquakes"],
+    "layers": { "max": 1, "kinds": ["points"] },
+    "ui": ["controls", "legend", "hoverCard"]
+  },
+  "budgets": {
+    "requires": { "cpuMsPerCall": 8, "memoryMb": 16, "layerMb": 2 },
+    "wants": { "cpuMsPerCall": 16, "memoryMb": 32, "layerMb": 8 }
+  },
+  "ui": {
+    "layer": {
+      "name": "Quake Status",
+      "description": "Earthquakes graded minor, moderate or major",
+      "group": "Earth",
+      "icon": "activity",
+      "accent": "orange",
+      "keywords": ["earthquakes", "magnitude"]
+    },
+    "controls": [
+      { "type": "slider", "id": "minMag", "label": "Min magnitude", "min": 0, "max": 8, "step": 0.5, "value": 2.5 }
+    ],
+    "legend": {
+      "chipLabel": "Quake status",
+      "sections": [
+        { "type": "symbols", "rows": [
+          { "swatch": "dot", "color": "#facc15", "label": "Minor, under 4.5" },
+          { "swatch": "dot", "color": "#fb923c", "label": "Moderate, 4.5 to 6" },
+          { "swatch": "dot", "color": "#dc2626", "label": "Major, 6 and over" }
+        ] },
+        { "type": "footnote", "text": "Source: USGS" }
+      ]
+    },
+    "hoverCard": {
+      "title": "{label}",
+      "fields": [
+        { "label": "Status", "value": "{status}" }
+      ],
+      "footer": { "left": "coordinates" }
+    }
+  }
+}

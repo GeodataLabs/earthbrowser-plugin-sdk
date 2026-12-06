@@ -1,0 +1,16 @@
+[package]
+name = "conformance"
+description = "Test plugin: calls every function of the interface and reports what came back"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+earthbrowser-plugin = { path = "../../rust/earthbrowser-plugin" }
+
+[build-dependencies]
+earthbrowser-plugin-build = { path = "../../rust/earthbrowser-plugin-build" }

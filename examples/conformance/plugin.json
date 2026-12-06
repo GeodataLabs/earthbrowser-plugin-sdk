@@ -1,0 +1,29 @@
+{
+  "id": "io.github.geodatalabs.conformance",
+  "name": "Conformance",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "author": { "name": "Geodata Labs" },
+  "permissions": {
+    "datasets": ["earthquakes"],
+    "layers": { "max": 1, "kinds": ["points"] },
+    "ui": ["controls", "legend"],
+    "view": "read",
+    "storage": { "quotaKb": 1 },
+    "database": "own"
+  },
+  "budgets": {
+    "requires": { "cpuMsPerCall": 8, "memoryMb": 16 },
+    "wants": { "cpuMsPerCall": 8, "memoryMb": 16 }
+  },
+  "database": {
+    "own": { "cache": { "quotaMb": 1 } }
+  },
+  "ui": {
+    "layer": { "name": "Conformance", "description": "Calls every host function", "group": "Reference", "icon": "check" },
+    "controls": [
+      { "type": "toggle", "id": "enabled", "label": "Enabled", "value": true }
+    ],
+    "legend": { "chipLabel": "Conformance", "sections": [{ "type": "footnote", "text": "Test plugin" }] }
+  }
+}

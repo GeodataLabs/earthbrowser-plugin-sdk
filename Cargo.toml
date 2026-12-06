@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["rust/earthbrowser-plugin", "rust/earthbrowser-plugin-build", "examples/quake-status", "examples/conformance"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Plugins are size and speed sensitive: one codegen unit, no unwinding
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
