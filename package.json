@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:example": "cargo build -p quake-status --release --target wasm32-unknown-unknown --target-dir target",
+    "build:examples": "cargo build -p quake-status -p conformance --release --target wasm32-unknown-unknown --target-dir target",
     "verify": "bun host/cli.ts verify",
     "run": "bun host/cli.ts run",
-    "test": "bun run build:example && cargo test -p earthbrowser-plugin-build --target-dir target && bun test host",
+    "test": "bun run build:examples && cargo test -p earthbrowser-plugin-build --target-dir target && bun test host",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

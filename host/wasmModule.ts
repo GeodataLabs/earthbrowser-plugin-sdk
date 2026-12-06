@@ -68,7 +68,7 @@ class Reader {
   name(): string {
     const length = this.u()
     if (this.at + length > this.end) throw new Error('unexpected end of module')
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(this.bytes.subarray(this.at, this.at + length))
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(this.bytes.subarray(this.at, this.at + length))
     this.at += length
     return text
   }

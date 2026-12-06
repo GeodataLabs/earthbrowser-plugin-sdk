@@ -1,0 +1,125 @@
+#
+# EarthBrowser
+#
+# Created by Matt Giger on December 6, 2026
+# Copyright (c) 2026 Geodata Labs
+#
+# The reusable workflow a plugin's repository calls to build its module
+# (WASM_PLUGINS_PLAN.md, Submission pipeline). This folder is published as
+# the public repository named in SDK_REPOSITORY; a workflow only runs from
+# a repository's root, so this file does nothing inside the monorepo.
+#
+# Two jobs, and the split is the point:
+#   build    runs the author's code. It has no identity token, and compiles
+#            with the network off.
+#   publish  has the identity token and runs none of the author's code. It
+#            attests the files and uploads them to the developer site, which
+#            accepts them on the token alone: there are no secrets.
+#
+# The developer site accepts uploads only from this file at the refs it
+# lists (BUILD_WORKFLOW_REFS), so moving the v1 tag is how a fix reaches
+# every plugin, and dropping a ref is how an old recipe is retired.
+#
+name: Build EarthBrowser plugin
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: The folder holding plugin.json and Cargo.toml
+        type: string
+        default: .
+
+permissions: {}
+
+env:
+  # This repository at the version being called. A called workflow cannot
+  # read its own ref, so SDK_REF is edited with each release tag
+  SDK_REPOSITORY: GeodataLabs/earthbrowser-plugin-sdk
+  SDK_REF: v1
+  SITE: https://developer.earthbrowser.com
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the plugin
+        uses: actions/checkout@v5
+        with:
+          path: plugin
+          persist-credentials: false
+      - name: Check out the build tools
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.SDK_REPOSITORY }}
+          ref: ${{ env.SDK_REF }}
+          path: sdk
+          persist-credentials: false
+      # The author's code runs here and nowhere else, inside a container
+      # with no network. inputs.path reaches the shell as a variable, never
+      # as script text
+      - name: Build
+        env:
+          PLUGIN_PATH: ${{ inputs.path }}
+        run: sdk/workflow/build-plugin.sh plugin "$PLUGIN_PATH" "$RUNNER_TEMP/out"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.2
+      # The same check the developer site makes on upload, here so a pull
+      # request fails before anything is tagged
+      - name: Check the module against plugin.json
+        env:
+          PLUGIN_PATH: ${{ inputs.path }}
+        run: bun sdk/host/verifyCli.ts "plugin/$PLUGIN_PATH/plugin.json" "$RUNNER_TEMP/out/dist/plugin.wasm"
+      - name: Hand on the files
+        uses: actions/upload-artifact@v4
+        with:
+          name: earthbrowser-plugin
+          path: ${{ runner.temp }}/out/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attest and upload
+    needs: build
+    # Pull requests and branch pushes stop after the build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: Fetch the built files
+        uses: actions/download-artifact@v4
+        with:
+          name: earthbrowser-plugin
+          path: dist
+      # Signed by this workflow's identity: the statement binds each file's
+      # SHA-256 to the repository, the commit and this file's version
+      - name: Attest
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/plugin.wasm
+            dist/source.tar.gz
+      - name: Upload to the developer site
+        env:
+          PLUGIN_PATH: ${{ inputs.path }}
+        run: |
+          folder=${PLUGIN_PATH%/}
+          folder=${folder#./}
+          if [ -z "$folder" ] || [ "$folder" = . ]; then manifest=plugin.json; else manifest=$folder/plugin.json; fi
+          token=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$SITE" | jq -r .value)
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body -X POST "$SITE/api/builds" \
+            -H "Authorization: Bearer $token" \
+            -F "path=$manifest" \
+            -F "wasm=@dist/plugin.wasm;type=application/wasm" \
+            -F "source=@dist/source.tar.gz;type=application/gzip"

@@ -8,9 +8,8 @@
 // bun host/cli.ts verify <plugin.json> <plugin.wasm>
 // bun host/cli.ts run <plugin.json> <plugin.wasm> [dataset=file.arrow ...]
 
-import { validateManifest, withSource } from '../../earthbrowser-developer/shared/manifest.ts'
+import { checkFiles } from './checkFiles.ts'
 import { MockHost } from './mockHost.ts'
-import { verifyWasm } from './verifyWasm.ts'
 
 const [command, manifestPath, wasmPath, ...rest] = process.argv.slice(2)
 
@@ -19,18 +18,8 @@ if ((command !== 'verify' && command !== 'run') || !manifestPath || !wasmPath) {
   process.exit(2)
 }
 
-const manifest: unknown = await Bun.file(manifestPath).json()
-const bytes = new Uint8Array(await Bun.file(wasmPath).arrayBuffer())
-
-// The developer site writes `source` from the commit it reads
-const manifestCheck = validateManifest(withSource(manifest, 'https://github.com/local/build', '0'.repeat(40), 'plugin.json'))
-const wasmCheck = verifyWasm(bytes, manifest)
-for (const error of manifestCheck.errors) console.error(`plugin.json: ${error}`)
-for (const error of wasmCheck.errors) console.error(`wasm: ${error}`)
-if (manifestCheck.errors.length > 0 || !wasmCheck.ok) process.exit(1)
-
-console.log(`${wasmPath}: ${wasmCheck.bytes} bytes, ${wasmCheck.memoryPages} pages of memory to start`)
-for (const name of wasmCheck.imports) console.log(`  imports ${name}`)
+const { ok, manifest, bytes } = await checkFiles(manifestPath, wasmPath)
+if (!ok) process.exit(1)
 
 if (command === 'run') {
   const datasets: Record<string, Uint8Array> = {}

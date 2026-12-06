@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["host"]
+  "include": ["host", "manifest"]
 }
