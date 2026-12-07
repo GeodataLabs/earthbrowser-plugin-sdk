@@ -193,6 +193,26 @@ came from.
    developer site, and a check on the commit says so. Submit the version
    for review there.
 
+**A new version** is a commit that changes `version` in `plugin.json`,
+then a tag with that number on that commit:
+
+```sh
+# set "version": "0.2.0" in plugin.json
+git commit -am "0.2.0"
+git push origin main
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The tag alone is not enough. The registry reads `plugin.json` at the
+tagged commit and refuses the build when the two differ ("Tag v0.2.0 but
+plugin.json says version 0.1.0"). If that happens, commit the version and
+move the tag to the new commit: `git tag -f v0.2.0`, then
+`git push -f origin v0.2.0`. The version in `Cargo.toml` is yours to
+keep in step or not; if you change it, build once so that `Cargo.lock`
+follows, and commit both. A tag can be built again until its version is
+submitted for review; after that only the same module is accepted.
+
 When a reviewer publishes the version, the registry checks GitHub's
 attestation of the build again, adds the module's hash to the manifest and
 signs it. EarthBrowser loads only a manifest with that signature, and only
