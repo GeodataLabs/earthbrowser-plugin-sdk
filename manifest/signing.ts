@@ -89,7 +89,8 @@ export async function verifyDocument(document: unknown, keys: Record<string, str
   if (!isObject(document) || !isObject(document.signature)) return false
   const { keyId, alg, value } = document.signature
   if (typeof keyId !== 'string' || alg !== cSignatureAlg || typeof value !== 'string') return false
-  const publicKey = Object.hasOwn(keys, keyId) ? fromBase64(keys[keyId]!) : null
+  // Not Object.hasOwn: the app's TypeScript library is older than it
+  const publicKey = Object.prototype.hasOwnProperty.call(keys, keyId) ? fromBase64(keys[keyId]!) : null
   const signature = fromBase64(value)
   if (!publicKey || publicKey.length !== 32 || !signature || signature.length !== 64) return false
   let bytes: Uint8Array<ArrayBuffer>
