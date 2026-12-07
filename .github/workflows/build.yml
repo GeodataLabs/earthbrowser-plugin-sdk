@@ -17,8 +17,11 @@
 #            accepts them on the token alone: there are no secrets.
 #
 # The developer site accepts uploads only from this file at the refs it
-# lists (BUILD_WORKFLOW_REFS), so moving the v1 tag is how a fix reaches
+# lists (BUILD_WORKFLOW_REFS), so moving a release tag is how a fix reaches
 # every plugin, and dropping a ref is how an old recipe is retired.
+#
+# Actions are pinned to commits, so the recipe at a tag cannot change under
+# it. Each pin names the release it was taken from.
 #
 name: Build EarthBrowser plugin
 
@@ -36,7 +39,7 @@ env:
   # This repository at the version being called. A called workflow cannot
   # read its own ref, so SDK_REF is edited with each release tag
   SDK_REPOSITORY: GeodataLabs/earthbrowser-plugin-sdk
-  SDK_REF: v1
+  SDK_REF: v2
   SITE: https://developer.earthbrowser.com
 
 jobs:
@@ -48,12 +51,12 @@ jobs:
       contents: read
     steps:
       - name: Check out the plugin
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           path: plugin
           persist-credentials: false
       - name: Check out the build tools
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: ${{ env.SDK_REPOSITORY }}
           ref: ${{ env.SDK_REF }}
@@ -67,7 +70,7 @@ jobs:
           PLUGIN_PATH: ${{ inputs.path }}
         run: sdk/workflow/build-plugin.sh plugin "$PLUGIN_PATH" "$RUNNER_TEMP/out"
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.3.2
       # The same check the developer site makes on upload, here so a pull
@@ -77,7 +80,7 @@ jobs:
           PLUGIN_PATH: ${{ inputs.path }}
         run: bun sdk/host/verifyCli.ts "plugin/$PLUGIN_PATH/plugin.json" "$RUNNER_TEMP/out/dist/plugin.wasm"
       - name: Hand on the files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: earthbrowser-plugin
           path: ${{ runner.temp }}/out/dist/
@@ -96,14 +99,14 @@ jobs:
       attestations: write
     steps:
       - name: Fetch the built files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: earthbrowser-plugin
           path: dist
       # Signed by this workflow's identity: the statement binds each file's
       # SHA-256 to the repository, the commit and this file's version
       - name: Attest
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: |
             dist/plugin.wasm

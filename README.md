@@ -181,7 +181,7 @@ came from.
          contents: read
          id-token: write
          attestations: write
-       uses: GeodataLabs/earthbrowser-plugin-sdk/.github/workflows/build.yml@v1
+       uses: GeodataLabs/earthbrowser-plugin-sdk/.github/workflows/build.yml@v2
        with:
          path: .        # the folder holding plugin.json and Cargo.toml
    ```
@@ -224,7 +224,7 @@ It is published from EarthBrowser's main repository and is read-only here:
 commits made directly to it would stop the next publish. Report problems and
 ask for changes in the issues, or on the developer site's forum.
 
-The reusable workflow is used at a tag (`@v1`). The developer site accepts
+The reusable workflow is used at a tag (`@v2`). The developer site accepts
 builds only from the tags it lists, so an old version of the workflow can be
 retired.
 
