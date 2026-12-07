@@ -21,7 +21,7 @@ repository.
 | --- | --- |
 | `wit/` | The interface, in [WIT](https://component-model.bytecodealliance.org/design/wit.html). One interface per permission |
 | `rust/earthbrowser-plugin`, `rust/earthbrowser-plugin-build` | The Rust crates. Bindings are generated from your `plugin.json`, so a call the manifest does not grant fails to compile |
-| `manifest/` | The `plugin.json` checks the developer site applies |
+| `manifest/` | The `plugin.json` checks the developer site applies, and how the registry signs what it publishes (`signing.ts`) |
 | `host/` | `verify`: a built module against its manifest. `run`: the module in a mock host, with your own data |
 | `examples/quake-status` | A complete plugin: earthquake rows in, a graded and styled point layer out. 94 KB |
 | `examples/conformance` | Calls every function of the interface; the SDK's own test |
@@ -46,10 +46,10 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-earthbrowser-plugin = { git = "https://github.com/GeodataLabs/earthbrowser-plugin-sdk", tag = "v1" }
+earthbrowser-plugin = { git = "https://github.com/GeodataLabs/earthbrowser-plugin-sdk", tag = "v2" }
 
 [build-dependencies]
-earthbrowser-plugin-build = { git = "https://github.com/GeodataLabs/earthbrowser-plugin-sdk", tag = "v1" }
+earthbrowser-plugin-build = { git = "https://github.com/GeodataLabs/earthbrowser-plugin-sdk", tag = "v2" }
 
 # Small and fast: one codegen unit, no unwinding
 [profile.release]
@@ -69,8 +69,10 @@ fn main() {
 ```
 
 `plugin.json`: start from `examples/quake-status/plugin.json`, or from the
-starter the developer site offers when you register a plugin. `permissions`
-decides what your code can see:
+starter the developer site offers when you register a plugin. It must say
+that the plugin has code, with `"module": "rust"`: the registry then
+expects a build of each version and will not take one without it.
+`permissions` decides what your code can see:
 
 | In `permissions` | Gives you in `eb` |
 | --- | --- |
@@ -190,6 +192,11 @@ came from.
    The module is built, attested and attached to that version on the
    developer site, and a check on the commit says so. Submit the version
    for review there.
+
+When a reviewer publishes the version, the registry checks GitHub's
+attestation of the build again, adds the module's hash to the manifest and
+signs it. EarthBrowser loads only a manifest with that signature, and only
+the module whose hash it names.
 
 Pull requests and branch pushes are built and checked, and nothing is
 uploaded. There are no secrets to set: the upload is authorized by the

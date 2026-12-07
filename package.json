@@ -7,7 +7,7 @@
     "build:examples": "cargo build -p quake-status -p conformance --release --target wasm32-unknown-unknown --target-dir target",
     "verify": "bun host/cli.ts verify",
     "run": "bun host/cli.ts run",
-    "test": "bun run build:examples && cargo test -p earthbrowser-plugin-build --target-dir target && bun test host",
+    "test": "bun run build:examples && cargo test -p earthbrowser-plugin-build --target-dir target && bun test host manifest",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

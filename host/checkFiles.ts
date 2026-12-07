@@ -9,7 +9,7 @@
 // nothing outside this package, so the build workflow can run it from a
 // bare checkout.
 
-import { validateManifest, withSource } from '../manifest/manifest.ts'
+import { declaresModule, validateManifest, withSource } from '../manifest/manifest.ts'
 import { verifyWasm, type WasmCheck } from './verifyWasm.ts'
 
 export interface CheckedFiles {
@@ -26,6 +26,8 @@ export async function checkFiles(manifestPath: string, wasmPath: string): Promis
   // The developer site writes `source` from the commit it reads
   const manifestCheck = validateManifest(withSource(manifest, 'https://github.com/local/build', '0'.repeat(40), 'plugin.json'))
   const wasm = verifyWasm(bytes, manifest)
+  // The registry builds, and waits for a build, only when the manifest says so
+  if (!declaresModule(manifest)) manifestCheck.errors.push('A plugin with code declares it: add "module": "rust"')
   for (const error of manifestCheck.errors) console.error(`plugin.json: ${error}`)
   for (const error of wasm.errors) console.error(`wasm: ${error}`)
   const ok = manifestCheck.errors.length === 0 && wasm.ok

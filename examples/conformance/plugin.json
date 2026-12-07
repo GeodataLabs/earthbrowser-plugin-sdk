@@ -3,6 +3,7 @@
   "name": "Conformance",
   "version": "0.1.0",
   "apiVersion": 1,
+  "module": "rust",
   "author": { "name": "Geodata Labs" },
   "permissions": {
     "datasets": ["earthquakes"],

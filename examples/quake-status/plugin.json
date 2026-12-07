@@ -3,6 +3,7 @@
   "name": "Quake Status",
   "version": "0.1.0",
   "apiVersion": 1,
+  "module": "rust",
   "author": { "name": "Geodata Labs", "url": "https://earthbrowser.com" },
   "permissions": {
     "datasets": ["earthquakes"],

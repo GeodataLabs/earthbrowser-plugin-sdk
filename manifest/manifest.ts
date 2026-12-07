@@ -45,8 +45,11 @@ const cSourceSyncs = ['whenVisible', 'always']
 const cBodyFrames = ['equatorial', 'earthFixed']
 const cTopLevelKeys = [
   'id', 'name', 'version', 'apiVersion', 'author', 'source', 'permissions', 'budgets',
-  'ui', 'database', 'resources', 'shaders', 'bodies', 'inputs', 'wasm', 'signature',
+  'ui', 'database', 'resources', 'shaders', 'bodies', 'inputs', 'module', 'wasm', 'signature',
 ]
+// Languages the build workflow compiles. A manifest with `module` has code:
+// the registry then expects an attested build of its commit
+export const cModuleLanguages = ['rust']
 const cMaxHoverFields = 6
 const cMaxCommands = 8
 
@@ -109,6 +112,20 @@ export function isValidManifestPath(path: string): boolean {
   return path.length <= 200
     && parts[parts.length - 1] === cManifestFileName
     && parts.every(part => /^[A-Za-z0-9._-]+$/.test(part) && part !== '.' && part !== '..')
+}
+
+// Whether the manifest says the plugin has a WASM module. Without `module`
+// it is a manifest-only layer and no code runs
+export function declaresModule(manifest: unknown): boolean {
+  return isObject(manifest) && manifest.module !== undefined
+}
+
+// A published manifest without what publishing added (`wasm`, `signature`):
+// what its author wrote, which is what validateManifest checks
+export function authoredManifest(manifest: unknown): unknown {
+  if (!isObject(manifest)) return manifest
+  const { wasm: _wasm, signature: _signature, ...authored } = manifest
+  return authored
 }
 
 // The repository's plugin.json with source set to where it was read: the
@@ -175,6 +192,10 @@ export function validateManifest(value: unknown, expect: { id?: string, version?
     }
   }
 
+  if (value.module !== undefined && !cModuleLanguages.includes(value.module as string)) {
+    errors.push(`module names the language the plugin's code is built from: ${cModuleLanguages.map(l => `"${l}"`).join(' or ')}. Leave it out for a plugin with no code`)
+  }
+
   for (const key of ['wasm', 'signature']) {
     if (value[key] !== undefined) errors.push(`${key} is written by the build pipeline; leave it out`)
   }
@@ -209,6 +230,7 @@ export function validateManifest(value: unknown, expect: { id?: string, version?
   ]
   if (needsCode.length > 0) {
     warnings.push(`Needs a WASM module (stage 2), which the first release does not load yet: ${needsCode.join(', ')}`)
+    if (value.module === undefined) warnings.push('Only code can drive those: declare it with "module": "rust"')
   }
 
   return { errors, warnings }
