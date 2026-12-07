@@ -30,7 +30,16 @@ const cLayerGroups = ['Atmosphere', 'Ocean', 'Earth', 'Space', 'Reference']
 const cLegendAccents = ['orange', 'violet', 'rose', 'emerald', 'sky', 'red', 'cyan', 'amber', 'indigo']
 const cUiSlots = ['controls', 'legend', 'hoverCard', 'dataBrowser', 'inspector', 'labels', 'search', 'commands']
 const cLayerSlots = ['controls', 'legend', 'hoverCard', 'dataBrowser', 'inspector', 'labels', 'search']
-const cLayerFields = ['id', 'name', 'description', 'group', 'icon', 'accent', 'keywords', 'parent', 'space', 'default', 'data', 'target']
+const cLayerFields = ['id', 'name', 'description', 'group', 'icon', 'accent', 'keywords', 'parent', 'space', 'default', 'data', 'style', 'target']
+// How the host draws a layer's rows (ui.layers[].style)
+const cStyleKeys = ['color', 'size', 'width', 'opacity']
+const cStyleScales = ['linear', 'sqrt']
+const cHexColorPattern = /^#[0-9a-fA-F]{6}$/
+const cColumnPattern = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/
+const cMaxStyleCategories = 32
+const cMaxStyleStops = 12
+const cStylePointPx = [2, 32]
+const cStyleLinePx = [0.5, 12]
 const cControlTypes = ['chips', 'toggle', 'slider', 'select']
 const cBudgetKeys = ['cpuMsPerCall', 'memoryMb', 'layerMb', 'uniformVectors', 'textures', 'textureMaxPx']
 const cThreadModes = ['shared', 'own']
@@ -569,7 +578,10 @@ function checkUi(ui: unknown, parts: Parts, errors: string[], warnings: string[]
   } else {
     if (ui.layer !== undefined) {
       if (!isObject(ui.layer)) errors.push('ui.layer must be an object')
-      else checkLayerRow(ui.layer, 'ui.layer', errors)
+      else {
+        checkLayerRow(ui.layer, 'ui.layer', errors)
+        checkLayerData(ui.layer, 'ui.layer', parts, errors, warnings)
+      }
     }
     checkSlots(ui, 'ui', parts, errors, warnings)
   }
@@ -613,8 +625,17 @@ function checkLayerPlace(layer: Json, at: string, parts: Parts, layerIds: Set<st
     else if (parent?.parent !== undefined) errors.push(`${at}.parent names a layer that has a parent itself; one level only`)
   }
   if (layer.default !== undefined && typeof layer.default !== 'boolean') errors.push(`${at}.default must be true or false`)
+  checkLayerData(layer, at, parts, errors, warnings)
+}
+
+// Which table a layer's rows come from, who draws them, and how the host
+// draws them when it is the one
+function checkLayerData(layer: Json, at: string, parts: Parts, errors: string[], warnings: string[]): void {
   const data = layer.data
-  if (data === undefined) return
+  if (data === undefined) {
+    if (layer.style !== undefined) errors.push(`${at}.style needs ${at}.data: the table the host draws from`)
+    return
+  }
   if (!isObject(data) || typeof data.table !== 'string') {
     errors.push(`${at}.data must name the { "table" } the layer's rows are in`)
     return
@@ -623,6 +644,76 @@ function checkLayerPlace(layer: Json, at: string, parts: Parts, layerIds: Set<st
   if (data.drawnBy !== undefined && data.drawnBy !== 'host' && data.drawnBy !== 'plugin') {
     errors.push(`${at}.data.drawnBy must be "host" (drawn from the table) or "plugin" (filled with layer_update)`)
   }
+  if (layer.style === undefined) return
+  if (data.drawnBy === 'plugin') errors.push(`${at}.style is for layers the host draws; this one is drawn by the plugin`)
+  checkLayerStyle(layer.style, `${at}.style`, errors, warnings)
+}
+
+function isHexColor(value: unknown): boolean {
+  return typeof value === 'string' && cHexColorPattern.test(value)
+}
+
+function isColumnName(value: unknown): boolean {
+  return typeof value === 'string' && cColumnPattern.test(value)
+}
+
+function isAscending(values: unknown, count: number): boolean {
+  return Array.isArray(values) && values.length === count
+    && values.every((v, i) => typeof v === 'number' && Number.isFinite(v) && (i === 0 || v > (values[i - 1] as number)))
+}
+
+// How the host draws a layer's rows: one colour, a colour per category or
+// a ramp over one column; a point size, fixed or by a column; a line
+// width; a fill opacity. No expressions
+function checkLayerStyle(style: unknown, at: string, errors: string[], warnings: string[]): void {
+  if (!isObject(style)) {
+    errors.push(`${at} must be an object`)
+    return
+  }
+  for (const key of Object.keys(style)) {
+    if (!cStyleKeys.includes(key)) warnings.push(`${at}.${key} is not a style the host draws`)
+  }
+  const color = style.color
+  if (color !== undefined && !isHexColor(color)) {
+    if (!isObject(color) || !isColumnName(color.by)) {
+      errors.push(`${at}.color must be a hex colour such as "#fb923c", or { "by": "<column>" } with "categories" or "stops"`)
+    } else {
+      const { categories, stops } = color
+      if ((categories === undefined) === (stops === undefined)) {
+        errors.push(`${at}.color needs one of "categories" (a colour per value) or "stops" (a ramp over numbers)`)
+      } else if (categories !== undefined) {
+        const entries = isObject(categories) ? Object.entries(categories) : []
+        if (entries.length === 0 || entries.length > cMaxStyleCategories || !entries.every(([name, hex]) => name.length <= 80 && isHexColor(hex))) {
+          errors.push(`${at}.color.categories must map up to ${cMaxStyleCategories} values to hex colours`)
+        }
+      } else if (!Array.isArray(stops) || stops.length < 2 || stops.length > cMaxStyleStops
+        || !stops.every(stop => Array.isArray(stop) && stop.length === 2 && isHexColor(stop[1]))
+        || !isAscending(stops.map(stop => (stop as unknown[])[0]), stops.length)) {
+        errors.push(`${at}.color.stops must be 2 to ${cMaxStyleStops} [number, hex colour] pairs with the numbers rising`)
+      }
+      if (color.default !== undefined && !isHexColor(color.default)) errors.push(`${at}.color.default must be a hex colour`)
+    }
+  }
+  const size = style.size
+  if (size !== undefined && !inRange(size, cStylePointPx[0], cStylePointPx[1])) {
+    if (!isObject(size) || !isColumnName(size.by)) {
+      errors.push(`${at}.size must be ${cStylePointPx[0]} to ${cStylePointPx[1]} px, or { "by": "<column>", "domain": [min, max], "range": [px, px] }`)
+    } else {
+      if (!isAscending(size.domain, 2)) errors.push(`${at}.size.domain must be [min, max] of the column's values`)
+      if (!Array.isArray(size.range) || size.range.length !== 2 || !size.range.every(px => inRange(px, cStylePointPx[0], cStylePointPx[1]))) {
+        errors.push(`${at}.size.range must be [px, px], each ${cStylePointPx[0]} to ${cStylePointPx[1]}`)
+      }
+      if (size.scale !== undefined && !cStyleScales.includes(size.scale as string)) errors.push(`${at}.size.scale must be one of: ${cStyleScales.join(', ')}`)
+    }
+  }
+  if (style.width !== undefined && !inRange(style.width, cStyleLinePx[0], cStyleLinePx[1])) {
+    errors.push(`${at}.width must be ${cStyleLinePx[0]} to ${cStyleLinePx[1]} px`)
+  }
+  if (style.opacity !== undefined && !inRange(style.opacity, 0, 1)) errors.push(`${at}.opacity must be 0 to 1: how solid a polygon's fill is`)
+}
+
+function inRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
 function checkSlots(owner: Json, at: string, parts: Parts, errors: string[], warnings: string[]): void {
