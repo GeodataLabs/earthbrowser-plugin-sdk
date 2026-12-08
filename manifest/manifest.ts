@@ -13,10 +13,11 @@
 /// correctly.
 ///
 
+import { cPluginIdPattern, cSemverPattern } from './patterns.ts'
+
 export const cPluginApiVersion = 1
 export const cManifestMaxBytes = 64 * 1024
-export const cPluginIdPattern = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*){2,}$/
-export const cSemverPattern = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+export { cPluginIdPattern, cSemverPattern }
 export const cGitHubRepoPattern = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 
 const cReservedIdPrefixes = ['com.earthbrowser.', 'com.geodatalabs.']
